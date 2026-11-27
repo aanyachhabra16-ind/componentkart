@@ -292,9 +292,7 @@ function renderHome() {
       e.preventDefault();
       const cat = btn.getAttribute('data-category');
       if (cat) {
-        state.filters.category = cat;
-        state.filters.subcategory = '';
-        switchShopView('listing');
+        navigateToCategory(cat, '');
       }
     };
   });
@@ -303,9 +301,7 @@ function renderHome() {
   const heroCta = document.getElementById('hero-cta-btn');
   if (heroCta) {
     heroCta.onclick = () => {
-      state.filters.category = '';
-      state.filters.subcategory = '';
-      switchShopView('listing');
+      navigateToCategory('', '');
     };
   }
 
@@ -421,19 +417,44 @@ function attachHomeChipListeners() {
       document.querySelectorAll('.chips-container .chip-tag').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
 
+      state.filters.subcategory = '';
+      state.filters.search = '';
+      state.listingPage = 1;
+      const searchInput = document.getElementById('search-input');
+      if (searchInput) searchInput.value = '';
+
       if (filter === 'all') {
         state.filters.category = '';
         state.filters.priceMax = 10000;
+        state.sorting = 'popularity';
       } else if (filter === 'under-499') {
+        state.filters.category = '';
         state.filters.priceMax = 499;
       } else if (filter === 'top-rated') {
+        state.filters.category = '';
+        state.filters.priceMax = 10000;
         state.sorting = 'rating';
       } else if (filter === 'deals') {
+        state.filters.category = '';
         state.filters.priceMax = 500;
       }
       switchShopView('listing');
     };
   });
+}
+
+function navigateToCategory(category, subcategory = '') {
+  state.filters.category = category || '';
+  state.filters.subcategory = subcategory || '';
+  state.filters.brands = [];
+  state.filters.search = '';
+  state.filters.priceMin = 0;
+  state.filters.priceMax = 10000;
+  state.listingPage = 1;
+  const searchInput = document.getElementById('search-input');
+  if (searchInput) searchInput.value = '';
+  closeMobileDrawer();
+  switchShopView('listing');
 }
 
 // Maps a product category name to the CSS-safe suffix used by the --cat-* design
@@ -472,10 +493,8 @@ function attachBreadcrumbDropdown(triggerId, dropdownId, currentCategory) {
   dropdown.querySelectorAll('.breadcrumb-dropdown-item').forEach(item => {
     item.onclick = (e) => {
       e.stopPropagation();
-      state.filters.category = item.dataset.cat;
-      state.filters.subcategory = '';
       dropdown.classList.add('hidden');
-      switchShopView('listing');
+      navigateToCategory(item.dataset.cat, '');
     };
   });
 }
@@ -704,24 +723,113 @@ function attachCardListeners() {
 }
 
 // ================= SHOP: LISTING & FILTER LOGIC =================
-function renderListing() {
-  // Breadcrumb current update
+function getSubcategoriesForCategory(category) {
+  if (!category) return [];
+  const fromTree = CATEGORY_TREE[category] ? Object.keys(CATEGORY_TREE[category]) : [];
+  const fromProducts = state.products
+    .filter(p => p.category === category && p.subcategory)
+    .map(p => p.subcategory);
+  return [...new Set([...fromTree, ...fromProducts])];
+}
+
+function updateListingBreadcrumbAndTitle() {
   const bcCurrent = document.getElementById('breadcrumb-current');
-  bcCurrent.innerText = state.filters.search ? `Search results for "${state.filters.search}"` : (state.filters.subcategory || state.filters.category || 'All Products');
+  const titleEl = document.getElementById('listing-title');
+  let label = 'All Products';
+
+  if (state.filters.search) {
+    label = `Search results for "${state.filters.search}"`;
+  } else if (state.filters.category && state.filters.subcategory) {
+    label = `${state.filters.category} › ${state.filters.subcategory}`;
+  } else if (state.filters.subcategory) {
+    label = state.filters.subcategory;
+  } else if (state.filters.category) {
+    label = state.filters.category;
+  }
+
+  if (bcCurrent) bcCurrent.innerText = label;
+  if (titleEl) {
+    titleEl.innerText = state.filters.search
+      ? `Results for "${state.filters.search}"`
+      : (state.filters.subcategory || state.filters.category || 'Browse Catalog');
+  }
+}
+
+function renderSubcategoryFilterOptions() {
+  const group = document.getElementById('filter-subcategories-group');
+  const list = document.getElementById('filter-subcategories-list');
+  if (!group || !list) return;
+
+  const checkedCats = Array.from(document.querySelectorAll('.cat-filter-chk:checked')).map(chk => chk.value);
+  const activeCat = checkedCats.length === 1
+    ? checkedCats[0]
+    : (checkedCats.length === 0 ? state.filters.category : '');
+  const subcategories = getSubcategoriesForCategory(activeCat);
+
+  if (!activeCat || subcategories.length === 0) {
+    group.classList.add('hidden');
+    list.innerHTML = '';
+    return;
+  }
+
+  group.classList.remove('hidden');
+  list.innerHTML = `
+    <label>
+      <input type="radio" name="subcategory-filter" class="subcat-filter-radio" value="" ${!state.filters.subcategory ? 'checked' : ''}>
+      <span>All ${activeCat}</span>
+    </label>
+    ${subcategories.map(sub => `
+      <label>
+        <input type="radio" name="subcategory-filter" class="subcat-filter-radio" value="${sub}" ${state.filters.subcategory.toLowerCase() === sub.toLowerCase() ? 'checked' : ''}>
+        <span>${sub}</span>
+      </label>
+    `).join('')}
+  `;
+
+  list.querySelectorAll('.subcat-filter-radio').forEach(radio => {
+    radio.addEventListener('change', () => {
+      state.filters.subcategory = radio.value;
+      state.listingPage = 1;
+      updateListingBreadcrumbAndTitle();
+      filterAndSortProducts();
+    });
+  });
+}
+
+function renderListing() {
+  // Breadcrumb & Title update
+  updateListingBreadcrumbAndTitle();
   attachBreadcrumbDropdown('breadcrumb-current', 'breadcrumb-dropdown-listing', state.filters.category);
+
+  // Sync price & sort controls with state
+  const minSlider = document.getElementById('price-min');
+  const maxSlider = document.getElementById('price-max');
+  const sortDropdown = document.getElementById('sort-dropdown');
+  if (minSlider && maxSlider) {
+    minSlider.value = state.filters.priceMin;
+    maxSlider.value = state.filters.priceMax;
+    document.getElementById('price-min-val').innerText = state.filters.priceMin;
+    document.getElementById('price-max-val').innerText = state.filters.priceMax;
+  }
+  if (sortDropdown && state.sorting) {
+    sortDropdown.value = state.sorting;
+  }
 
   // Load Filters Sidebar options dynamically
   const categoriesList = document.getElementById('filter-categories-list');
   const brandsList = document.getElementById('filter-brands-list');
 
   // Filter Categories option checkboxes
-  const uniqueCats = [...new Set(state.products.map(p => p.category))];
+  const uniqueCats = [...new Set([...Object.keys(CATEGORY_TREE), ...state.products.map(p => p.category)])];
   categoriesList.innerHTML = uniqueCats.map(cat => `
     <label>
       <input type="checkbox" class="cat-filter-chk" value="${cat}" ${state.filters.category === cat ? 'checked' : ''}>
       <span>${cat}</span>
     </label>
   `).join('');
+
+  // Filter Subcategories radio options for selected category
+  renderSubcategoryFilterOptions();
 
   // Filter Brands checkboxes
   const uniqueBrands = [...new Set(state.products.map(p => p.brand))];
@@ -745,7 +853,12 @@ function filterAndSortProducts() {
   // 1. Search Query filter
   if (state.filters.search) {
     const q = state.filters.search.toLowerCase();
-    filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.brand.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      (p.subcategory && p.subcategory.toLowerCase().includes(q))
+    );
   }
 
   // 2. Category Checkboxes
@@ -754,6 +867,12 @@ function filterAndSortProducts() {
     filtered = filtered.filter(p => checkedCats.includes(p.category));
   } else if (state.filters.category) {
     filtered = filtered.filter(p => p.category === state.filters.category);
+  }
+
+  // 2b. Subcategory filter
+  if (state.filters.subcategory) {
+    const subLower = state.filters.subcategory.toLowerCase();
+    filtered = filtered.filter(p => (p.subcategory || '').toLowerCase() === subLower);
   }
 
   // 3. Brand Checkboxes
@@ -799,6 +918,12 @@ function filterAndSortProducts() {
 
   if (filtered.length === 0) {
     resultsContainer.innerHTML = '';
+    const emptyMsg = emptyState.querySelector('p');
+    if (emptyMsg) {
+      emptyMsg.innerText = state.filters.subcategory
+        ? `No products are currently available in "${state.filters.subcategory}"${state.filters.category ? ` under ${state.filters.category}` : ''}. Try another category or reset your filters!`
+        : `We couldn't find anything matching your filters or search keywords. Try adjusting them!`;
+    }
     emptyState.classList.remove('hidden');
     pag.classList.add('hidden');
   } else {
@@ -868,69 +993,104 @@ function setupInfiniteScroll(allProducts) {
 }
 
 function attachListingListeners() {
-  // Checkboxes change listeners
-  document.querySelectorAll('.cat-filter-chk, .brand-filter-chk').forEach(chk => {
-    chk.addEventListener('change', () => filterAndSortProducts());
+  // Category checkboxes change listeners
+  document.querySelectorAll('.cat-filter-chk').forEach(chk => {
+    chk.onchange = () => {
+      const checkedCats = Array.from(document.querySelectorAll('.cat-filter-chk:checked')).map(c => c.value);
+      state.filters.category = checkedCats.length === 1 ? checkedCats[0] : '';
+      state.filters.subcategory = '';
+      state.listingPage = 1;
+      attachBreadcrumbDropdown('breadcrumb-current', 'breadcrumb-dropdown-listing', state.filters.category);
+      renderSubcategoryFilterOptions();
+      updateListingBreadcrumbAndTitle();
+      filterAndSortProducts();
+    };
+  });
+
+  // Brand checkboxes change listeners
+  document.querySelectorAll('.brand-filter-chk').forEach(chk => {
+    chk.onchange = () => {
+      state.filters.brands = Array.from(document.querySelectorAll('.brand-filter-chk:checked')).map(c => c.value);
+      state.listingPage = 1;
+      filterAndSortProducts();
+    };
   });
 
   // Double Range sliders input
   const minSlider = document.getElementById('price-min');
   const maxSlider = document.getElementById('price-max');
-  minSlider.addEventListener('input', () => {
+  minSlider.oninput = () => {
     if (parseInt(minSlider.value) > parseInt(maxSlider.value)) {
       minSlider.value = maxSlider.value;
     }
+    state.filters.priceMin = parseInt(minSlider.value);
     document.getElementById('price-min-val').innerText = minSlider.value;
+    state.listingPage = 1;
     filterAndSortProducts();
-  });
-  maxSlider.addEventListener('input', () => {
+  };
+  maxSlider.oninput = () => {
     if (parseInt(maxSlider.value) < parseInt(minSlider.value)) {
       maxSlider.value = minSlider.value;
     }
+    state.filters.priceMax = parseInt(maxSlider.value);
     document.getElementById('price-max-val').innerText = maxSlider.value;
+    state.listingPage = 1;
     filterAndSortProducts();
-  });
+  };
 
   // Delivery radios
   document.querySelectorAll('input[name="delivery-speed"]').forEach(radio => {
-    radio.addEventListener('change', () => filterAndSortProducts());
+    radio.onchange = () => {
+      state.listingPage = 1;
+      filterAndSortProducts();
+    };
   });
 
   // Sort dropdown
-  document.getElementById('sort-dropdown').addEventListener('change', () => filterAndSortProducts());
+  document.getElementById('sort-dropdown').onchange = (e) => {
+    state.sorting = e.target.value;
+    state.listingPage = 1;
+    filterAndSortProducts();
+  };
 
   // Segmented control (Grid vs List toggle)
-  document.getElementById('view-mode-grid').addEventListener('click', () => {
+  document.getElementById('view-mode-grid').onclick = () => {
     document.getElementById('view-mode-grid').classList.add('active');
     document.getElementById('view-mode-list').classList.remove('active');
     state.viewMode = 'grid';
     filterAndSortProducts();
-  });
-  document.getElementById('view-mode-list').addEventListener('click', () => {
+  };
+  document.getElementById('view-mode-list').onclick = () => {
     document.getElementById('view-mode-list').classList.add('active');
     document.getElementById('view-mode-grid').classList.remove('active');
     state.viewMode = 'list';
     filterAndSortProducts();
-  });
+  };
 
   // Clear filters link
-  document.getElementById('btn-clear-filters').addEventListener('click', (e) => {
+  document.getElementById('btn-clear-filters').onclick = (e) => {
     e.preventDefault();
     resetFilters();
-  });
-  document.getElementById('btn-reset-filters-empty').addEventListener('click', () => {
+  };
+  document.getElementById('btn-reset-filters-empty').onclick = () => {
     resetFilters();
-  });
+  };
 }
 
 function resetFilters() {
   state.filters.brands = [];
   state.filters.category = '';
+  state.filters.subcategory = '';
   state.filters.search = '';
+  state.filters.priceMin = 0;
+  state.filters.priceMax = 10000;
+  state.sorting = 'popularity';
+  state.listingPage = 1;
   document.getElementById('price-min').value = 0;
   document.getElementById('price-max').value = 10000;
   document.getElementById('price-min-val').innerText = 0;
   document.getElementById('price-max-val').innerText = 10000;
+  document.getElementById('sort-dropdown').value = 'popularity';
   document.querySelectorAll('input[name="delivery-speed"]').forEach(r => r.checked = r.value === 'all');
   document.getElementById('search-input').value = '';
   renderListing();
@@ -2618,6 +2778,9 @@ function initSearchAutocomplete() {
       saveRecentSearch(chip.innerText);
       input.value = chip.innerText;
       state.filters.search = chip.innerText;
+      state.filters.category = '';
+      state.filters.subcategory = '';
+      state.listingPage = 1;
       suggestions.classList.add('hidden');
       switchShopView('listing');
     };
@@ -2627,6 +2790,8 @@ function initSearchAutocomplete() {
     const val = input.value.trim();
     if (val) saveRecentSearch(val);
     state.filters.search = val;
+    state.filters.category = '';
+    state.filters.subcategory = '';
     state.listingPage = 1;
     suggestions.classList.add('hidden');
     switchShopView('listing');
@@ -2832,14 +2997,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.category-link').forEach(link => {
     link.onclick = (e) => {
       e.preventDefault();
-      state.filters.category = link.dataset.category || '';
-      state.filters.subcategory = link.dataset.subcategory || '';
-      state.filters.search = '';
-      state.listingPage = 1;
-      const searchInput = document.getElementById('search-input');
-      if (searchInput) searchInput.value = '';
-      closeMobileDrawer();
-      switchShopView('listing');
+      navigateToCategory(link.dataset.category || '', link.dataset.subcategory || '');
     };
   });
 
