@@ -12,8 +12,8 @@
   <script>
     // Applied before first paint to avoid a flash of the wrong theme.
     (function () {
-      var theme = localStorage.getItem('ck_theme') || 'dark';
-      if (theme === 'light') document.documentElement.classList.add('theme-light');
+      var theme = localStorage.getItem('ck_theme_v2') || 'light';
+      if (theme === 'dark') document.documentElement.classList.add('theme-dark');
     })();
   </script>
 </head>
@@ -775,7 +775,7 @@
                     <p>Force dark layout tokens across the storefront sides.</p>
                   </div>
                   <label class="toggle-switch-wrapper" data-info-name="toggle switch" data-info-category="Inputs & Forms" data-info-desc="A sliding on/off control for a single setting, unlike a checkbox which selects multiple items in a list.">
-                    <input type="checkbox" id="settings-dark-mode" checked>
+                    <input type="checkbox" id="settings-dark-mode">
                     <span class="toggle-switch-slider"></span>
                   </label>
                 </div>

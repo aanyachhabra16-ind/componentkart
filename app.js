@@ -39,7 +39,7 @@ const state = {
   dashboardOrderFilter: 'All',
   recentSearches: JSON.parse(localStorage.getItem('ck_recent_searches')) || [],
   videoPlaying: false,
-  theme: localStorage.getItem('ck_theme') || 'dark',
+  theme: localStorage.getItem('ck_theme_v2') || 'light',
   networkErrorShown: false,
   networkErrorTimer: null,
   recentlyViewed: JSON.parse(localStorage.getItem('ck_recently_viewed')) || [],
@@ -50,8 +50,8 @@ const state = {
 // ================= THEME (LIGHT / DARK) =================
 function applyTheme(themeName) {
   state.theme = themeName;
-  document.documentElement.classList.toggle('theme-light', themeName === 'light');
-  localStorage.setItem('ck_theme', themeName);
+  document.documentElement.classList.toggle('theme-dark', themeName === 'dark');
+  localStorage.setItem('ck_theme_v2', themeName);
 
   const toggle = document.getElementById('settings-dark-mode');
   if (toggle) toggle.checked = themeName === 'dark';
@@ -204,6 +204,46 @@ function switchSide(side) {
   closeAllDropdowns();
 }
 
+function syncActiveNavigation() {
+  const view = state.currentShopView;
+  const activeCat = view === 'listing' ? state.filters.category : '';
+  const activeSubcat = view === 'listing' ? state.filters.subcategory : '';
+
+  // Drawer page links
+  document.querySelectorAll('.drawer-nav-link').forEach(link => {
+    const isMatch = link.dataset.view === view && !(view === 'listing' && activeCat);
+    link.classList.toggle('active', isMatch);
+  });
+
+  // Drawer category links
+  document.querySelectorAll('#mobile-drawer .drawer-link[data-category]').forEach(link => {
+    link.classList.toggle('active', view === 'listing' && link.dataset.category === activeCat);
+  });
+
+  // Bottom nav links
+  document.querySelectorAll('.bottom-nav .nav-item[data-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
+
+  // Home category quick rail
+  document.querySelectorAll('.cat-rail-item').forEach(btn => {
+    btn.classList.toggle('active', view === 'listing' && btn.dataset.category === activeCat);
+  });
+
+  // Mega menu category & subcategory links
+  document.querySelectorAll('.mega-menu-column a.category-link').forEach(link => {
+    const sameCat = link.dataset.category === activeCat;
+    const sameSub = (link.dataset.subcategory || '') === activeSubcat;
+    link.classList.toggle('active', view === 'listing' && sameCat && (sameSub || (!activeSubcat && !link.dataset.subcategory)));
+  });
+
+  // Mega menu trigger button highlight when browsing a category
+  const megaBtn = document.querySelector('.mega-menu-btn');
+  if (megaBtn) {
+    megaBtn.classList.toggle('active', view === 'listing' && Boolean(activeCat));
+  }
+}
+
 function switchShopView(viewName, params = {}) {
   state.currentShopView = viewName;
   document.querySelectorAll('.shop-view').forEach(view => view.classList.add('hidden'));
@@ -231,6 +271,8 @@ function switchShopView(viewName, params = {}) {
   } else if (viewName === 'compare') {
     renderCompareView();
   }
+
+  syncActiveNavigation();
 
   // Auto-scroll to top
   window.scrollTo(0, 0);
@@ -792,6 +834,7 @@ function renderSubcategoryFilterOptions() {
       state.listingPage = 1;
       updateListingBreadcrumbAndTitle();
       filterAndSortProducts();
+      syncActiveNavigation();
     });
   });
 }
@@ -1004,6 +1047,7 @@ function attachListingListeners() {
       renderSubcategoryFilterOptions();
       updateListingBreadcrumbAndTitle();
       filterAndSortProducts();
+      syncActiveNavigation();
     };
   });
 
@@ -1094,6 +1138,7 @@ function resetFilters() {
   document.querySelectorAll('input[name="delivery-speed"]').forEach(r => r.checked = r.value === 'all');
   document.getElementById('search-input').value = '';
   renderListing();
+  syncActiveNavigation();
 }
 
 // ================= SHOP: PRODUCT DETAIL VIEW =================
@@ -2958,6 +3003,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initRouter();
   updateBadges();
   renderHome();
+  syncActiveNavigation();
   renderNotificationsPopover();
   initSearchAutocomplete();
   initInfoModeHelper();
