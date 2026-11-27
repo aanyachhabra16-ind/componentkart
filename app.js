@@ -2,7 +2,7 @@
 const state = {
   products: JSON.parse(localStorage.getItem('ck_products')) || [...INITIAL_PRODUCTS],
   orders: JSON.parse(localStorage.getItem('ck_orders')) || [...INITIAL_ORDERS],
-  wishlist: JSON.parse(localStorage.getItem('ck_wishlist')) || [...INITIAL_WISHLIST],
+  wishlist: [...new Set(JSON.parse(localStorage.getItem('ck_wishlist')) || INITIAL_WISHLIST)],
   cart: JSON.parse(localStorage.getItem('ck_cart')) || [],
   notifications: JSON.parse(localStorage.getItem('ck_notifications')) || [...INITIAL_NOTIFICATIONS],
   currentSide: 'shop', // 'shop' or 'manage'
@@ -1320,7 +1320,8 @@ function renderWishlist() {
           <div class="card-thumbnail" style="background: ${p.image}">
             <span style="font-size:2.5rem">📦</span>
           </div>
-          <button class="card-wishlist-toggle active" data-id="${p.id}">
+          ${!p.inStock ? `<span class="sold-out-badge">Sold Out</span>` : ''}
+          <button class="card-wishlist-toggle active" data-id="${p.id}" aria-label="Remove from wishlist">
             <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           </button>
         </div>
@@ -1328,8 +1329,8 @@ function renderWishlist() {
           <span class="card-category-lbl" data-cat="${categorySlug(p.category)}">${p.category} › ${p.subcategory}</span>
           <h4 class="card-title">${p.name}</h4>
           <div class="card-price-row">
-            <div class="card-price">₹${p.price}</div>
-            <button class="primary-btn btn-move-cart" data-id="${p.id}">Move to Cart</button>
+            <div class="card-price">₹${p.price.toLocaleString('en-IN')}</div>
+            <button class="primary-btn btn-move-cart" data-id="${p.id}" ${!p.inStock ? 'disabled' : ''}>${p.inStock ? 'Add to Cart' : 'Sold Out'}</button>
           </div>
         </div>
       </div>
@@ -1338,8 +1339,8 @@ function renderWishlist() {
     // Attach listeners
     grid.querySelectorAll('.product-card').forEach(card => {
       const id = parseInt(card.dataset.id);
-      
-      // Wishlist toggle click
+
+      // Wishlist toggle click (remove)
       card.querySelector('.card-wishlist-toggle').addEventListener('click', (e) => {
         e.stopPropagation();
         toggleWishlist(id);
@@ -1347,13 +1348,21 @@ function renderWishlist() {
         showUndoSnackbar('wishlist', id);
       });
 
-      // Move to cart click
-      card.querySelector('.btn-move-cart').addEventListener('click', (e) => {
+      // Add / Move to cart click
+      const moveBtn = card.querySelector('.btn-move-cart');
+      moveBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        toggleWishlist(id);
+        if (moveBtn.disabled) return;
+        toggleWishlist(id, { silent: true });
         addToCart(id, 1);
         renderWishlist();
         showToast('🛒 Product moved to Shopping Cart.');
+      });
+
+      // Card body click opens detail
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.card-wishlist-toggle') || e.target.closest('.btn-move-cart')) return;
+        switchShopView('detail', { id });
       });
     });
   }
@@ -2115,18 +2124,32 @@ function calculateCartTotals() {
   }
 }
 
-function toggleWishlist(productId) {
+function syncWishlistButtons(productId) {
+  const isWish = state.wishlist.includes(productId);
+  document.querySelectorAll(`.card-wishlist-toggle[data-id="${productId}"]`).forEach(btn => {
+    btn.classList.toggle('active', isWish);
+  });
+  if (state.selectedProductId === productId) {
+    const detailBtn = document.getElementById('btn-detail-wishlist');
+    if (detailBtn) detailBtn.classList.toggle('active', isWish);
+  }
+}
+
+function toggleWishlist(productId, { silent = false } = {}) {
   const idx = state.wishlist.indexOf(productId);
   if (idx > -1) {
     state.lastRemovedWishlistItem = productId;
     state.wishlist.splice(idx, 1);
-    showToast('💔 Removed from wishlist.');
+    if (!silent) showToast('💔 Removed from wishlist.');
   } else {
-    state.wishlist.push(productId);
-    showToast('❤️ Added to wishlist!');
+    if (!state.wishlist.includes(productId)) {
+      state.wishlist.push(productId);
+    }
+    if (!silent) showToast('❤️ Added to wishlist!');
   }
   saveState();
   updateBadges();
+  syncWishlistButtons(productId);
 }
 
 // ================= SHOP: CHECKOUT WIZARD LOGIC =================
@@ -2590,9 +2613,14 @@ function showUndoSnackbar(actionType, productId) {
       renderCartDrawer();
       showToast('🔄 Shopping cart item restored.');
     } else if (actionType === 'wishlist' && state.lastRemovedWishlistItem) {
-      state.wishlist.push(state.lastRemovedWishlistItem);
+      const restoredId = state.lastRemovedWishlistItem;
+      state.lastRemovedWishlistItem = null;
+      if (!state.wishlist.includes(restoredId)) {
+        state.wishlist.push(restoredId);
+      }
       saveState();
       updateBadges();
+      syncWishlistButtons(restoredId);
       renderWishlist();
       showToast('🔄 Wishlist item restored.');
     }
@@ -3017,6 +3045,13 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-dismiss-network-error').onclick = () => {
     clearTimeout(state.networkErrorTimer);
     document.getElementById('network-error-banner').classList.add('hidden');
+  };
+
+  // Wishlist header heart icon click
+  document.getElementById('btn-wishlist').onclick = () => {
+    closeAllDropdowns();
+    closeCartDrawer();
+    switchShopView('wishlist');
   };
 
   // Cart actions click
