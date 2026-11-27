@@ -92,6 +92,7 @@ function initRouter() {
       }
       // Also close any open modals/drawers
       closeAllDropdowns();
+      closeCartDrawer();
       document.getElementById('shortcuts-modal').classList.add('hidden');
       document.getElementById('command-palette-overlay').classList.add('hidden');
     }
@@ -128,9 +129,8 @@ function initRouter() {
   // Go shopping empty state button triggers
   document.querySelectorAll('.btn-go-shopping').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.filters.category = '';
-      state.filters.subcategory = '';
-      switchShopView('listing');
+      closeCartDrawer();
+      navigateToCategory('', '');
     });
   });
 
@@ -1941,16 +1941,25 @@ function showNetworkErrorBanner() {
 
 // ================= SHOP: CART DRAWER LOGIC =================
 function openCartDrawer() {
+  closeAllDropdowns();
   state.cartDrawerOpen = true;
-  document.getElementById('cart-drawer').classList.add('open');
+  const drawer = document.getElementById('cart-drawer');
+  drawer.classList.remove('hidden');
+  void drawer.offsetWidth;
+  drawer.classList.add('open');
   document.getElementById('cart-drawer-backdrop').classList.remove('hidden');
   renderCartDrawer();
 }
 
 function closeCartDrawer() {
   state.cartDrawerOpen = false;
-  document.getElementById('cart-drawer').classList.remove('open');
-  document.getElementById('cart-drawer-backdrop').classList.add('hidden');
+  const drawer = document.getElementById('cart-drawer');
+  if (drawer) {
+    drawer.classList.remove('open');
+    drawer.classList.add('hidden');
+  }
+  const backdrop = document.getElementById('cart-drawer-backdrop');
+  if (backdrop) backdrop.classList.add('hidden');
 }
 
 function addToCart(productId, quantity = 1) {
@@ -1980,6 +1989,7 @@ function renderCartDrawer() {
     list.innerHTML = '';
     empty.classList.remove('hidden');
     summary.classList.add('hidden');
+    calculateCartTotals();
   } else {
     empty.classList.add('hidden');
     summary.classList.remove('hidden');
@@ -1987,6 +1997,7 @@ function renderCartDrawer() {
     list.innerHTML = state.cart.map(cartItem => {
       const prod = state.products.find(p => p.id === cartItem.productId);
       if (!prod) return '';
+      const itemSubtotal = prod.price * cartItem.quantity;
 
       return `
         <div class="cart-item-row" data-id="${prod.id}">
@@ -1994,14 +2005,17 @@ function renderCartDrawer() {
           <div class="cart-item-img" style="background: ${prod.image}"></div>
           <div class="cart-item-info">
             <h4 class="cart-item-title">${prod.name}</h4>
-            <span class="cart-item-price">₹${prod.price}</span>
+            <div class="cart-item-pricing">
+              <span class="cart-item-price">₹${prod.price.toLocaleString('en-IN')} each</span>
+              <span class="cart-item-subtotal">Subtotal: ₹${itemSubtotal.toLocaleString('en-IN')}</span>
+            </div>
           </div>
           <div class="stepper-input-wrapper" data-info-name="stepper input" data-info-category="Inputs & Forms" data-info-desc="A numeric increment control with minus and plus buttons for updating order item quantities.">
-            <button class="step-btn decrease">-</button>
-            <input type="number" class="qty-field" value="${cartItem.quantity}" readonly>
-            <button class="step-btn increase">+</button>
+            <button class="step-btn decrease" aria-label="Decrease quantity" ${cartItem.quantity <= 1 ? 'disabled' : ''}>-</button>
+            <input type="number" class="qty-field" value="${cartItem.quantity}" readonly aria-label="Item quantity">
+            <button class="step-btn increase" aria-label="Increase quantity">+</button>
           </div>
-          <button class="icon-btn btn-cart-remove" data-id="${prod.id}">🗑️</button>
+          <button class="icon-btn btn-cart-remove" data-id="${prod.id}" aria-label="Remove item">🗑️</button>
         </div>
       `;
     }).join('');
@@ -2012,7 +2026,7 @@ function renderCartDrawer() {
       
       row.querySelector('.decrease').onclick = () => {
         const item = state.cart.find(it => it.productId === id);
-        if (item.quantity > 1) {
+        if (item && item.quantity > 1) {
           item.quantity--;
           saveState();
           updateBadges();
@@ -2022,7 +2036,7 @@ function renderCartDrawer() {
 
       row.querySelector('.increase').onclick = () => {
         const item = state.cart.find(it => it.productId === id);
-        if (item.quantity < 10) {
+        if (item && item.quantity < 99) {
           item.quantity++;
           saveState();
           updateBadges();
@@ -2096,9 +2110,9 @@ function calculateCartTotals() {
 
   const total = subtotal - discount;
 
-  document.getElementById('cart-subtotal').innerText = subtotal.toLocaleString();
-  document.getElementById('cart-discount').innerText = discount.toLocaleString();
-  document.getElementById('cart-total').innerText = total.toLocaleString();
+  document.getElementById('cart-subtotal').textContent = subtotal.toLocaleString('en-IN');
+  document.getElementById('cart-discount').textContent = discount.toLocaleString('en-IN');
+  document.getElementById('cart-total').textContent = total.toLocaleString('en-IN');
 
   const discRow = document.getElementById('discount-summary-row');
   if (discount > 0) {
@@ -2607,7 +2621,14 @@ function showUndoSnackbar(actionType, productId) {
 
   snack.querySelector('.toast-action-btn').onclick = () => {
     if (actionType === 'cart' && state.lastRemovedCartItem) {
-      state.cart.push(state.lastRemovedCartItem);
+      const restored = state.lastRemovedCartItem;
+      state.lastRemovedCartItem = null;
+      const existing = state.cart.find(it => it.productId === restored.productId);
+      if (existing) {
+        existing.quantity += restored.quantity;
+      } else {
+        state.cart.push(restored);
+      }
       saveState();
       updateBadges();
       renderCartDrawer();

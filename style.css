@@ -1908,8 +1908,12 @@ body.info-mode-active *[data-info-name]:hover {
   cursor: pointer;
   font-size: 1rem;
 }
-.stepper-input-wrapper .step-btn:hover {
+.stepper-input-wrapper .step-btn:hover:not(:disabled) {
   background: var(--overlay-05);
+}
+.stepper-input-wrapper .step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .stepper-input-wrapper input {
   width: 40px;
@@ -2355,10 +2359,10 @@ body.info-mode-active *[data-info-name]:hover {
 
 .cart-drawer {
   position: fixed;
-  top: 0;
+  top: 56px;
   right: 0;
   width: 420px;
-  height: 100vh;
+  height: calc(100vh - 56px);
   background-color: var(--surface-color);
   border-left: 1px solid var(--border-color);
   box-shadow: var(--shadow-lg);
@@ -2422,6 +2426,7 @@ body.info-mode-active *[data-info-name]:hover {
 }
 .cart-item-info {
   flex-grow: 1;
+  min-width: 0;
 }
 .cart-item-title {
   font-size: 0.85rem;
@@ -2429,10 +2434,30 @@ body.info-mode-active *[data-info-name]:hover {
   line-height: 1.3;
   margin-bottom: 0.25rem;
 }
+.cart-item-pricing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
 .cart-item-price {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.cart-item-subtotal {
+  font-size: 0.82rem;
   color: var(--primary);
   font-weight: 600;
+}
+.cart-item-row .stepper-input-wrapper {
+  flex-shrink: 0;
+}
+.cart-item-row .stepper-input-wrapper .step-btn {
+  width: 28px;
+  height: 28px;
+}
+.cart-item-row .stepper-input-wrapper input {
+  width: 32px;
+  font-size: 0.85rem;
 }
 
 .drawer-footer {
