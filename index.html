@@ -168,10 +168,11 @@
     </header>
 
     <!-- Mobile Side Drawer (Hamburger Menu) -->
-    <div id="mobile-drawer" class="mobile-drawer hidden">
+    <div id="mobile-drawer-backdrop" class="drawer-backdrop hidden"></div>
+    <aside id="mobile-drawer" class="mobile-drawer hidden" role="dialog" aria-label="Navigation Menu">
       <div class="drawer-header">
         <h3>Menu</h3>
-        <button id="btn-close-drawer" class="icon-btn" data-info-name="close button" data-info-category="Inputs & Forms" data-info-desc="A small icon button that dismisses the overlay or panel it's attached to.">
+        <button id="btn-close-drawer" class="icon-btn" aria-label="Close navigation menu" data-info-name="close button" data-info-category="Inputs & Forms" data-info-desc="A small icon button that dismisses the overlay or panel it's attached to.">
           <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </div>
@@ -186,14 +187,14 @@
         </div>
         <div class="drawer-section">
           <h4>Categories</h4>
-          <a href="#" class="drawer-link" data-category="Electronics">Electronics</a>
-          <a href="#" class="drawer-link" data-category="Clothing">Clothing</a>
-          <a href="#" class="drawer-link" data-category="Home Goods">Home Goods</a>
-          <a href="#" class="drawer-link" data-category="Groceries">Groceries</a>
-          <a href="#" class="drawer-link" data-category="Sports & Fitness">Sports & Fitness</a>
+          <a href="#" class="drawer-link category-link" data-category="Electronics">Electronics</a>
+          <a href="#" class="drawer-link category-link" data-category="Clothing">Clothing</a>
+          <a href="#" class="drawer-link category-link" data-category="Home Goods">Home Goods</a>
+          <a href="#" class="drawer-link category-link" data-category="Groceries">Groceries</a>
+          <a href="#" class="drawer-link category-link" data-category="Sports & Fitness">Sports & Fitness</a>
         </div>
       </div>
-    </div>
+    </aside>
 
     <!-- MAIN VIEW CONTAINER -->
     <main class="shop-main-content" id="main-content-anchor" tabindex="-1">

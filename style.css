@@ -3664,38 +3664,6 @@ body.info-mode-active *[data-info-name]:hover {
     transform: translateY(0);
   }
 
-  /* Hamburger Menu Side Drawer */
-  .mobile-drawer {
-    position: fixed;
-    top: 56px;
-    left: 0;
-    width: 280px;
-    height: calc(100vh - 56px);
-    background-color: var(--surface-color);
-    border-right: 1px solid var(--border-color);
-    box-shadow: var(--shadow-lg);
-    z-index: 1030;
-    display: flex;
-    flex-direction: column;
-    animation: slideInLeft 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .drawer-section {
-    padding: 1.25rem;
-  }
-  .drawer-link {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    color: var(--text-muted);
-    text-decoration: none;
-    padding: 0.5rem 0;
-    font-size: 0.95rem;
-  }
-  .drawer-link svg {
-    flex-shrink: 0;
-    color: var(--text-muted);
-  }
-
   /* Dashboard mobile sidebar collapses into drawer */
   .dashboard-sidebar {
     position: fixed;
@@ -4108,18 +4076,66 @@ body.info-mode-active *[data-info-name]:hover {
   background: var(--surface-light);
 }
 
-/* ================= MOBILE DRAWER NAV LINKS ================= */
+/* ================= MOBILE DRAWER SIDEBAR & NAV LINKS ================= */
+.mobile-drawer {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  width: 280px;
+  max-width: 85vw;
+  height: calc(100vh - 56px);
+  background-color: var(--surface-color);
+  border-right: 1px solid var(--border-color);
+  box-shadow: var(--shadow-lg);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  animation: slideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drawer-section {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.drawer-section:last-child {
+  border-bottom: none;
+}
+.drawer-section h4 {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+  padding: 0 0.5rem;
+}
+.drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  padding: 0.6rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-family: var(--font-body);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.drawer-link:hover {
+  background-color: var(--overlay-05);
+  color: var(--text-primary);
+}
+.drawer-link svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.drawer-link:hover svg {
+  color: var(--primary);
+}
 .drawer-nav-link {
   background: none;
   border: none;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-  padding: 0.5rem 0;
   cursor: pointer;
   text-align: left;
   width: 100%;
-  display: block;
-  transition: color var(--transition-fast);
 }
 .drawer-nav-link:hover {
   color: var(--primary);
